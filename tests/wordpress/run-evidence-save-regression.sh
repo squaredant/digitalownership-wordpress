@@ -24,3 +24,4 @@ docker compose -f "$COMPOSE_FILE" run --rm cli rewrite structure '/%postname%/' 
 docker compose -f "$COMPOSE_FILE" run --rm cli plugin activate digitalownership-publication-verification --allow-root >/dev/null
 docker compose -f "$COMPOSE_FILE" run --rm cli eval-file wp-content/plugins/digitalownership-publication-verification/tests/wordpress/evidence-save-regression.php --allow-root
 docker compose -f "$COMPOSE_FILE" run --rm cli eval-file wp-content/plugins/digitalownership-publication-verification/tests/wordpress/multi-publication-isolation.php --allow-root
+docker compose -f "$COMPOSE_FILE" run --rm cli eval-file wp-content/plugins/digitalownership-publication-verification/tests/wordpress/editorial-role-workflow.php --allow-root

@@ -4,17 +4,13 @@ Tags: provenance, publishing, verification, blockchain, content integrity
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Create fixed, verifiable versions of selected posts and pages.
 
 == Description ==
-
-Test the publication and account-approval workflow with your own
-DigitalOwnership account before relying on it for a production publishing
-process.
 
 DigitalOwnership Publication Verification creates a private fixed JSON version of a selected WordPress post or page before it is released. An Editor submits that exact version for review, a WordPress Administrator approves or declines it, and the linked DigitalOwnership account holder approves the two registrations that spend credits. Only after both registrations complete does WordPress publish the exact approved version with its public verification link.
 
@@ -37,20 +33,33 @@ DigitalOwnership's [Terms of Service](https://digitalownership.squaredant.com/te
 == Installation ==
 
 1. Upload the plugin ZIP through **Plugins > Add New > Upload Plugin**, then activate it. Alternatively, upload the extracted folder to `/wp-content/plugins/`.
-2. As a WordPress Administrator, open **Settings > DigitalOwnership Verification** and select **Connect DigitalOwnership account**. Use the organisation-owned publishing account.
-   Return to the WordPress settings page after approving the connection. The plugin confirms the link before it allows a publication workflow to request registration.
-3. Write and save a draft post or page. Creating a fixed version always uses the last saved content; unsaved editor changes are not included.
-4. In the DigitalOwnership publication evidence box, select **Use a fixed, verifiable version of this publication and show its public verification link**, then save the post. This enables the workflow; it does not register or publish content.
-5. Select **Fix saved content for review**, inspect the rendered preview, and submit the exact version for administrator review. For an already verified publication, the original author first selects **Start private revision**, saves the replacement, then selects **Fix revision for review**. Choose any earlier public versions to disclose and optionally add a public revision note before submitting.
-6. A WordPress Administrator reviews the rendered fixed version and SHA-512 fingerprint, then approves or declines it. Declining does not register or publish anything; the author can continue editing the draft.
-7. After administrative approval, the DigitalOwnership account holder reviews and approves the fixed-content registration. Once it completes, the plugin automatically prepares the separate public evidence file for the account holder to review and approve.
-8. When both registrations complete, WordPress publishes the exact approved version. For a revision, the earlier registered version remains live until the replacement completes. Return to or reload the editor to see workflow changes completed in another browser tab or account-review session.
+2. As a WordPress Administrator, open **Settings > DigitalOwnership Verification** and select **Connect DigitalOwnership account**. Use the organisation-owned publishing account. DigitalOwnership opens in a new tab; after approving the connection there, return to the still-open WordPress Settings tab and select **Check account connection now**.
+3. In the same settings, create and download a site authorization request. The account holder uploads it under **Add a WordPress, CLI, or pipeline device**, authorizes the site, and downloads the signed JSON. Upload that JSON in WordPress under **Activate site Pipeline device**.
+4. The Author writes and saves the draft, then enables **Use a fixed, verifiable version of this publication and show its public verification link**. The Editor reviews the saved draft, selects **Fix saved content for review**, and submits it for administrator review.
+5. The Administrator checks the fixed preview and SHA-512 and selects **Approve and request DigitalOwnership registration**.
+6. The DigitalOwnership account holder reviews and approves the exact fixed-content file. When it is registered, the plugin prepares the separate evidence file for a second account approval.
+7. After both approvals, return to WordPress and select **Refresh registration and publication status**. Open the public post and follow its verification link.
 
 If a fixed-content or evidence-file account-review link expires or is declined before registration, a WordPress Administrator can request a new review. This creates a new review link for the unchanged file and its existing SHA-512; it does not repeat administrator approval or spend a credit.
 
 Private fixed versions are not served publicly. The account-holder review uses an unguessable, version-specific review link for the rendered preview, exact JSON, and declared local images. The public fixed-content JSON, evidence file, image routes, and verification link become available only after registration completes and the version is released.
 
 Activating, upgrading, saving, or changing a post status never removes or archives evidence automatically. Withdrawal remains a separate administrator-confirmed action.
+
+= Editorial roles =
+
+An Author may write, save, and revise a draft, but cannot create or submit a
+fixed version. The plugin grants the
+`digitalownership_manage_fixed_versions` capability to the standard Editor
+and Administrator roles on activation and upgrade. A site owner can grant that
+capability to a custom editorial role through its normal role-management
+process. The user who creates a fixed version is the only Editor or
+Administrator who can submit that exact version for administrator review.
+
+An Administrator may discard an unsubmitted or declined private workflow. That
+removes its private fixed files without spending a credit, after which ordinary
+WordPress editing, trashing, or deletion can continue. A completed public
+publication still requires the separate withdrawal process before deletion.
 
 = Restoring a post or backup =
 
@@ -59,6 +68,9 @@ The plugin keeps its publication index in WordPress post metadata. If restoring 
 An active verified publication must be withdrawn before it can be moved to Trash or permanently deleted. The separate administrator-only **Withdraw public verification** action requires confirmation before removing its public fixed-content and evidence files. Exact bytes are retained in a private WordPress archive that only administrators can download. Archived or withdrawn evidence cannot be selected or republished as a public historical version. Permanent deletion after withdrawal removes that archive too.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+* Adds account-approved fixed-content and evidence-file registrations, clearer editorial handoffs, and public verification for completed versions.
 
 = 1.0.1 =
 Clearly distinguishes a pending local connection request from a confirmed
@@ -129,6 +141,12 @@ registration.
 9. Readers use the public verification link to independently check the published version.
 
 == Changelog ==
+
+= 1.1.0 =
+* Adds site Pipeline device authorization and separate account approvals for fixed content and the evidence manifest.
+* Separates Author, Editor, Administrator, and account-holder review steps.
+* Keeps the current public version verifiable while a private revision is reviewed.
+* Shows registration status to Editors and keeps account-review controls in the Administrator view.
 
 = 1.0.1 =
 * Confirm the DigitalOwnership account link with the service before presenting it as connected.
@@ -259,7 +277,7 @@ registration.
 
 = 0.4.2 =
 * Simplify the editor to one account-reviewed registration path and fixed JSON content.
-* Remove the legacy manifest-upload route from the normal editor interface.
+* Simplify the editor interface for publication registration.
 
 = 0.4.1 =
 * Submit evidence actions through a dedicated WordPress admin form so they work reliably in the block editor.

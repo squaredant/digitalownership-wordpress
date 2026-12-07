@@ -25,6 +25,18 @@ if (is_wp_error($author_id)) {
 }
 dovp_test_assert($author_id, 'Could not create the editor account.');
 
+$writer_id = wp_insert_user(array(
+    'user_login' => 'evidence-writer',
+    'user_pass' => 'evidence-writer-password',
+    'user_email' => 'evidence-writer@example.test',
+    'role' => 'author',
+));
+if (is_wp_error($writer_id)) {
+    $writer = get_user_by('login', 'evidence-writer');
+    $writer_id = $writer ? $writer->ID : 0;
+}
+dovp_test_assert($writer_id, 'Could not create the author account.');
+
 $post_id = wp_insert_post(array(
     'post_title' => 'Evidence save regression',
     'post_content' => 'Original publication text.',
@@ -35,6 +47,43 @@ dovp_test_assert($post_id && !is_wp_error($post_id), 'Could not create the publi
 
 $version = '2026-11-02t120000z';
 $plugin = DOVP_Plugin::instance();
+dovp_test_assert(user_can($author_id, DOVP_Plugin::CAP_MANAGE_FIXED_VERSIONS), 'Editor did not receive the fixed-version capability.');
+dovp_test_assert(!user_can($writer_id, DOVP_Plugin::CAP_MANAGE_FIXED_VERSIONS), 'Author unexpectedly received the fixed-version capability.');
+
+$workflow_post_id = wp_insert_post(array(
+    'post_title' => 'Unpublished workflow gate',
+    'post_content' => 'This post must remain private until registration completes.',
+    'post_status' => 'draft',
+    'post_author' => $writer_id,
+));
+dovp_test_assert($workflow_post_id && !is_wp_error($workflow_post_id), 'Could not create the workflow-gate post.');
+update_post_meta($workflow_post_id, DOVP_Plugin::META_ENABLED, '1');
+$blocked_publication_data = apply_filters('wp_insert_post_data', array(
+    'post_type' => 'post',
+    'post_status' => 'publish',
+    'post_title' => 'Unpublished workflow gate',
+    'post_content' => 'This post must remain private until registration completes.',
+), array('ID' => $workflow_post_id));
+dovp_test_assert('draft' === $blocked_publication_data['post_status'], 'An opted-in publication could be published before its DigitalOwnership workflow completed.');
+
+// WordPress unslashes post meta during writes. An evidence draft is byte-level
+// JSON, so its escaped quotes, backslashes, tabs, and line endings must remain
+// exactly intact after the plugin saves and reloads the workflow record.
+$byte_stable_draft = wp_json_encode(array(
+    'revisionNote' => "Writer says \"keep\\this\".\r\nEditor adds\ta Unicode check: é",
+), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+$save_records = new ReflectionMethod($plugin, 'save_publication_records');
+$save_records->setAccessible(true);
+$save_records->invoke($plugin, $workflow_post_id, array(
+    'escape-regression' => array('manifestDraft' => $byte_stable_draft),
+));
+$saved_escape_records = get_post_meta($workflow_post_id, '_dovp_versions', true);
+dovp_test_assert(
+    $byte_stable_draft === ($saved_escape_records['escape-regression']['manifestDraft'] ?? ''),
+    'Saving workflow metadata changed JSON evidence bytes containing escaped characters.'
+);
+delete_post_meta($workflow_post_id, '_dovp_versions');
+
 $dovp_test_connection_state = 'linked';
 update_option('dovp_site_device_token', 'test-connected-token', false);
 add_filter('pre_http_request', static function ($preempt, $arguments, $url) use (&$dovp_test_connection_state) {
@@ -149,6 +198,15 @@ dovp_test_assert('publish' === get_post_status($post_id), 'Editor revision save 
 dovp_test_assert(file_exists($directory . '/content.json'), 'Editor save removed fixed content.');
 dovp_test_assert(file_exists($directory . '/manifest.json'), 'Editor save removed the manifest.');
 
+// Once submitted, an Editor may make the next editorial pass while the active
+// public evidence remains unchanged. The saved post must remain published.
+update_post_meta($post_id, '_dovp_revision_ready_at', gmdate('c'));
+wp_set_current_user($author_id);
+wp_update_post(array('ID' => $post_id, 'post_content' => 'Editor-controlled revision text.', 'post_status' => 'pending'));
+dovp_test_assert('Editor-controlled revision text.' === get_post_field('post_content', $post_id), 'An Editor could not save an Author-submitted private revision.');
+dovp_test_assert('publish' === get_post_status($post_id), 'An Editor save changed the public post status after revision handoff.');
+delete_post_meta($post_id, '_dovp_revision_ready_at');
+
 // A database/post-meta restore must not make the old fixed version disappear
 // merely because the author is now working on replacement text.
 delete_post_meta($post_id, '_dovp_enabled');
@@ -189,8 +247,8 @@ $revision_release_record['editorialStatus'] = 'approved';
 $revision_release_record['registrationStatus'] = 'completed';
 $revision_release_record['manifestRegistrationStatus'] = 'completed';
 $revision_release_record['sourceRevisionHash'] = hash('sha256', wp_json_encode(array(
-    'title' => 'Evidence save regression',
-    'content' => 'Revised publication text.',
+    'title' => get_post_field('post_title', $post_id),
+    'content' => get_post_field('post_content', $post_id),
 ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 $revision_release_record['manifestUrl'] = home_url('/digitalownership-publication/' . $post_id . '/' . $candidate_version . '/manifest.json');
 $records[$candidate_version] = $revision_release_record;
@@ -424,12 +482,29 @@ update_post_meta($connection_post_id, '_dovp_versions', array($connection_versio
     'approvalStatus' => 'pending',
     'approvalUrl' => 'https://digitalownership.example.test/account?pipelineApproval=stale-approval',
 )));
+$review_editor_id = wp_insert_user(array(
+    'user_login' => 'dovp_review_editor_' . wp_generate_password(8, false, false),
+    'user_pass' => wp_generate_password(),
+    'role' => 'editor',
+));
+dovp_test_assert(!is_wp_error($review_editor_id), 'Could not create a review Editor.');
+wp_set_current_user($review_editor_id);
+ob_start();
+$plugin->render_meta_box($connection_post);
+$editor_registration_html = (string) ob_get_clean();
+dovp_test_assert(false !== strpos($editor_registration_html, 'A WordPress administrator coordinates the DigitalOwnership account review'), 'The Editor did not see who handles the approved version.');
+dovp_test_assert(false === strpos($editor_registration_html, 'pipelineApproval=stale-approval'), 'The Editor could see the account approval URL.');
+wp_set_current_user(1);
+ob_start();
+$plugin->render_meta_box($connection_post);
+$admin_registration_html = (string) ob_get_clean();
+dovp_test_assert(false !== strpos($admin_registration_html, 'Open account review and approve fixed version'), 'The Administrator could not open the account review.');
 $dovp_test_connection_state = 'pending';
 ob_start();
 $plugin->render_meta_box($connection_post);
 $stale_approval_html = (string) ob_get_clean();
 dovp_test_assert(false !== strpos($stale_approval_html, 'Registration status is not being checked while the account connection is inactive.'), 'A stale approval did not explain that its status cannot be checked after account disconnection.');
-dovp_test_assert(false === strpos($stale_approval_html, 'Open account review of fixed version'), 'A stale account-review link remained visible after account disconnection.');
+dovp_test_assert(false === strpos($stale_approval_html, 'Open account review and approve fixed version'), 'A stale account-review link remained visible after account disconnection.');
 dovp_test_assert(false === strpos($stale_approval_html, 'Refresh registration and publication status'), 'A misleading refresh action remained visible after account disconnection.');
 
 // An expired or rejected fixed-content account review has not registered the
@@ -461,6 +536,55 @@ $terminal_manifest_record = array(
 $manifest_returned = $return_review_method->invokeArgs($plugin, array(&$terminal_manifest_record));
 dovp_test_assert(false === $manifest_returned, 'A rejected evidence-file review incorrectly returned the already registered fixed content to administrator review.');
 dovp_test_assert('approved' === $terminal_manifest_record['editorialStatus'], 'A rejected evidence-file review changed the completed fixed-content workflow state.');
+
+// A declined revision returns to the Writer and Editor. The Writer can save a
+// correction, sees an internal (not public) note field, and can resubmit the
+// saved draft to the Editor for a replacement fixed version.
+$declined_post_id = wp_insert_post(array(
+    'post_title' => 'Declined revision recovery',
+    'post_content' => 'Original verified revision text.',
+    'post_status' => 'publish',
+    'post_author' => $writer_id,
+));
+$declined_active_version = '2026-11-12t120000z';
+$declined_candidate_version = '2026-11-12t130000z';
+$declined_active_record = array(
+    'version' => $declined_active_version,
+    'publiclyReleased' => true,
+    'editorialStatus' => 'published',
+    'manifestUrl' => home_url('/digitalownership-publication/' . $declined_post_id . '/' . $declined_active_version . '/manifest.json'),
+);
+$declined_candidate_record = array(
+    'version' => $declined_candidate_version,
+    'publicationMode' => 'revision',
+    'publiclyReleased' => false,
+    'editorialStatus' => 'declined',
+    'workingAuthorId' => $author_id,
+    'revisionAuthorId' => $author_id,
+    'sourceRevisionHash' => hash('sha256', wp_json_encode(array(
+        'title' => 'Declined revision recovery',
+        'content' => 'Original verified revision text.',
+    ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+    'editorialDeclineFeedback' => 'Please revise the draft.',
+);
+update_post_meta($declined_post_id, '_dovp_enabled', '1');
+update_post_meta($declined_post_id, '_dovp_active_version', $declined_active_version);
+update_post_meta($declined_post_id, '_dovp_candidate_version', $declined_candidate_version);
+update_post_meta($declined_post_id, '_dovp_revision_author', $writer_id);
+update_post_meta($declined_post_id, '_dovp_revision_ready_at', gmdate('c'));
+update_post_meta($declined_post_id, '_dovp_versions', array(
+    $declined_active_version => $declined_active_record,
+    $declined_candidate_version => $declined_candidate_record,
+));
+wp_set_current_user($writer_id);
+wp_update_post(array('ID' => $declined_post_id, 'post_content' => 'Writer corrected the declined revision.', 'post_status' => 'pending'));
+dovp_test_assert('Writer corrected the declined revision.' === get_post_field('post_content', $declined_post_id), 'Writer could not save a declined revision.');
+dovp_test_assert('publish' === get_post_status($declined_post_id), 'Writer correction changed the public post status.');
+ob_start();
+$plugin->render_meta_box(get_post($declined_post_id));
+$declined_writer_html = (string) ob_get_clean();
+dovp_test_assert(false !== strpos($declined_writer_html, 'Internal note to Editor'), 'Declined Writer view exposed a public-note field instead of an internal note.');
+dovp_test_assert(false !== strpos($declined_writer_html, 'Submit revised draft to Editor'), 'Declined Writer view did not offer the resubmission action.');
 delete_option('dovp_site_device_token');
 
 echo "PASS: editor saves, administrator reviews, account-link state, publication releases, withdrawal archiving, and metadata recovery preserved evidence.\n";

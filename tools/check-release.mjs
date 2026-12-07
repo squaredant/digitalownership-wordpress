@@ -55,7 +55,7 @@ for (const requiredDisclosure of [
   }
 }
 
-if (!implementation.includes("header('Access-Control-Allow-Origin: https://digitalownership.squaredant.com');")) {
+if (!implementation.includes("'https://digitalownership.squaredant.com'") || !implementation.includes("'https://stagingdigitalownership.squaredant.com'")) {
   fail("publication artifacts must allow the independent verifier origin");
 }
 if (!implementation.includes("file_put_contents($final_path, $contents, LOCK_EX)")) {
@@ -64,7 +64,7 @@ if (!implementation.includes("file_put_contents($final_path, $contents, LOCK_EX)
 if (implementation.includes("file_put_contents($final_path, wp_json_encode($manifest")) {
   fail("completed manifests must not be reformatted before storage");
 }
-if (!implementation.includes("return add_query_arg('manifest', $manifest_url, $base);")) {
+if (!implementation.includes("return add_query_arg('manifest', $manifest_url, $this->verifier_base_url());")) {
   fail("the verification link must supply the manifest URL");
 }
 if (!implementation.includes("$record['manifestDraft'] = $contents;")) {
@@ -72,6 +72,9 @@ if (!implementation.includes("$record['manifestDraft'] = $contents;")) {
 }
 if (!implementation.includes("hash_equals($expected_hash, hash('sha512', $contents))")) {
   fail("published manifests must match the exact approved draft bytes");
+}
+if (!implementation.includes("update_post_meta($post_id, self::META_VERSIONS, wp_slash($records))")) {
+  fail("workflow metadata must preserve JSON escape bytes before WordPress stores it");
 }
 if (!implementation.includes("'/publication-identity'")) {
   fail("the manifest workflow must obtain its public registration identity from the linked account");
@@ -151,6 +154,18 @@ if (!implementation.includes("render_registration_progress") || !implementation.
 if (!implementation.includes("Submit for administrator review") || implementation.includes("Submit for editorial approval")) {
   fail("the author submission step must clearly distinguish administrator review from approval");
 }
+if (!implementation.includes('dovp_submit_revision_to_editor') || !implementation.includes('Submit revision to Editor') || !implementation.includes('workingAuthorId')) {
+  fail("revisions must record an explicit Author-to-Editor handoff before an Editor fixes content");
+}
+if (!implementation.includes('dovp_decline_feedback') || !implementation.includes('Administrator feedback:')) {
+  fail("an Administrator decline must be able to give feedback visible to the Author and Editor");
+}
+if (!implementation.includes('Older unpublished workflows') || !implementation.includes('unpublished_workflow_records')) {
+  fail("Administrators must be able to discard older unregistered workflows safely");
+}
+if (!implementation.includes('public_content_preview_url') || !implementation.includes('Read rendered version')) {
+  fail("historical content links must point to rendered fixed-version views, not raw JSON alone");
+}
 
 if (!implementation.includes("Fixed-content SHA-512:") || !implementation.includes("candidate_sha512")) {
   fail("the candidate workflow must retain the fixed-content SHA-512 across review steps");
@@ -170,8 +185,8 @@ if (!implementation.includes('This checkbox does not register anything.') || !im
 if (!implementation.includes('Publication version history') || !implementation.includes("gmdate('Y-m-d H:i:s'")) {
   fail("the editor must show timestamped links for stored public publication versions");
 }
-if (!implementation.includes("$manifest['supersedes'] = $record['supersedes']")) {
-  fail("a selected direct predecessor must remain declared in the evidence manifest");
+if (!implementation.includes("$manifest['supersedes'] = $supersedes") || !implementation.includes("excluding\n        // that immediate predecessor")) {
+  fail("the immediate predecessor must be declared once as supersedes, without duplicating it in previousVersions");
 }
 if (!implementation.includes("$manifest['previousVersions'] = $previous_versions") || !implementation.includes('public_history_candidates')) {
   fail("writers must be able to disclose selected earlier public versions in the approved evidence file");

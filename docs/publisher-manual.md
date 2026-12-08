@@ -2,9 +2,9 @@
 
 [Back to the WordPress quick start](../README.md)
 
-This is the stable WordPress.org release of the DigitalOwnership publication
-verification plugin. Test its publication and account-approval workflow with
-your own DigitalOwnership account before relying on it in a production process.
+This guide covers DigitalOwnership Publication Verification 1.1.0. Run a
+test publication with your organisation account before using the workflow
+for live editorial work.
 
 This WordPress plugin is the first publishing integration for the
 DigitalOwnership web-publication verification protocol.
@@ -77,6 +77,27 @@ Treat that email address as public for every version this site publishes.
 The site token is stored in the WordPress options table and can be removed in
 WordPress or revoked from the linked devices list in the DigitalOwnership
 account. Restrict WordPress administrator access accordingly.
+
+## Move a staging connection to production
+
+The plugin defaults to the production DigitalOwnership service. If the site
+previously used staging, review the following overrides in `wp-config.php`.
+
+| Constant | Production value |
+| --- | --- |
+| `DOVP_CREDIT_SERVICE_URL` | `https://digitalownership.squaredant.com/api/credit/api/plugin` |
+| `DOVP_ACCOUNT_URL` | `https://digitalownership.squaredant.com/account` |
+| `DOVP_VERIFIER_URL` | `https://digitalownership.squaredant.com/verify-publication` |
+
+Remove staging overrides to use the defaults. Also check the verifier URL
+saved in WordPress settings, since it applies when the corresponding
+constant is unset.
+
+Reconnect WordPress using the production organisation account and authorize
+its site Pipeline device on production. The production API supplies the
+active Registry and Directory. A staging authorization applies only to
+the staging Directory. Check that the site device is active before sending
+a publication for account approval.
 
 ## How Approval-device authorization activates a site device
 

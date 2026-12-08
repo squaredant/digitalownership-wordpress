@@ -19,6 +19,9 @@ flowchart LR
 2. In WordPress, go to **Plugins → Add New → Upload Plugin**, upload the plugin release ZIP, and activate it.
 3. As a WordPress Administrator, go to **Settings → DigitalOwnership Verification** and select **Connect DigitalOwnership account**. Approve the connection in the DigitalOwnership tab. Return to WordPress and select **Check account connection now**.
 
+If this site was connected to staging, check its service and verifier settings
+and reconnect it to production. See [Move a staging connection to production](docs/publisher-manual.md#move-a-staging-connection-to-production).
+
 Use a publishing address such as `publications@example.org`. The account email appears in public evidence so readers can verify registrations.
 
 ## 2. Authorize this site to prepare registrations

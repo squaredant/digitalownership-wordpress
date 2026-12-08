@@ -2,7 +2,7 @@
 
 [Back to the WordPress quick start](../README.md)
 
-This guide covers DigitalOwnership Publication Verification 1.1.0. Run a
+This guide covers DigitalOwnership Publication Verification 1.1. Run a
 test publication with your organisation account before using the workflow
 for live editorial work.
 
@@ -89,9 +89,10 @@ previously used staging, review the following overrides in `wp-config.php`.
 | `DOVP_ACCOUNT_URL` | `https://digitalownership.squaredant.com/account` |
 | `DOVP_VERIFIER_URL` | `https://digitalownership.squaredant.com/verify-publication` |
 
-Remove staging overrides to use the defaults. Also check the verifier URL
-saved in WordPress settings, since it applies when the corresponding
-constant is unset.
+Remove staging overrides to use the defaults. In version 1.1.1, an old
+staging verifier URL saved in WordPress settings resolves to the production
+verifier automatically when the site uses the production API. A verifier
+URL explicitly set in `wp-config.php` still takes precedence.
 
 Reconnect WordPress using the production organisation account and authorize
 its site Pipeline device on production. The production API supplies the

@@ -4,7 +4,7 @@ Tags: provenance, publishing, verification, blockchain, content integrity
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,9 @@ The plugin keeps its publication index in WordPress post metadata. If restoring 
 An active verified publication must be withdrawn before it can be moved to Trash or permanently deleted. The separate administrator-only **Withdraw public verification** action requires confirmation before removing its public fixed-content and evidence files. Exact bytes are retained in a private WordPress archive that only administrators can download. Archived or withdrawn evidence cannot be selected or republished as a public historical version. Permanent deletion after withdrawal removes that archive too.
 
 == Upgrade Notice ==
+
+= 1.1.1 =
+Production connections automatically use the production verifier when the inherited setting points to staging.
 
 = 1.1.0 =
 * Adds account-approved fixed-content and evidence-file registrations, clearer editorial handoffs, and public verification for completed versions.
@@ -141,6 +144,9 @@ registration.
 9. Readers use the public verification link to independently check the published version.
 
 == Changelog ==
+
+= 1.1.1 =
+* Resolve the saved staging verifier URL to the production verifier when the site uses the production service.
 
 = 1.1.0 =
 * Adds site Pipeline device authorization and separate account approvals for fixed content and the evidence manifest.

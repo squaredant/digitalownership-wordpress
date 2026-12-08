@@ -427,6 +427,19 @@ dovp_test_assert(false !== strpos($pending_connection_html, 'Check account conne
 dovp_test_assert(false !== strpos($pending_connection_html, 'After the account holder approves the connection in DigitalOwnership'), 'Connection-status check did not explain when to use it.');
 dovp_test_assert(false === strpos($pending_connection_html, 'installation is connected to a DigitalOwnership account'), 'Pending local token was presented as a connected account.');
 
+$original_verifier_settings = get_option('dovp_settings', array());
+update_option('dovp_settings', array('verifier_url' => 'https://stagingdigitalownership.squaredant.com/verify-publication/'), false);
+ob_start();
+$plugin->render_settings_page();
+$production_settings_html = (string) ob_get_clean();
+dovp_test_assert(false !== strpos($production_settings_html, 'value="https://digitalownership.squaredant.com/verify-publication"'), 'A saved staging verifier should resolve to production settings on the production service.');
+update_option('dovp_settings', array('verifier_url' => 'https://verifier.example/verify'), false);
+ob_start();
+$plugin->render_settings_page();
+$custom_settings_html = (string) ob_get_clean();
+dovp_test_assert(false !== strpos($custom_settings_html, 'value="https://verifier.example/verify"'), 'A custom verifier URL should be preserved.');
+update_option('dovp_settings', $original_verifier_settings, false);
+
 $connection_post_id = wp_insert_post(array(
     'post_title' => 'Pending account connection',
     'post_content' => 'This version is ready for administrator review.',

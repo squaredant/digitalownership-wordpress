@@ -7,6 +7,8 @@ final class DOVP_Plugin {
     const OPTION_SITE_TOKEN = 'dovp_site_device_token';
     const OPTION_V2_PIPELINE_AUTHORIZATION = 'dovp_v2_pipeline_authorization';
     const CREDIT_SERVICE_URL = 'https://digitalownership.squaredant.com/api/credit/api/plugin';
+    const PRODUCTION_VERIFIER_URL = 'https://digitalownership.squaredant.com/verify-publication';
+    const STAGING_VERIFIER_URL = 'https://stagingdigitalownership.squaredant.com/verify-publication';
     const REGISTRY_ADDRESS = '0xf495d81eb4A64d213f6BAC2bD23EE9A147956169';
     const CHAIN_ID = '0xa4b1';
     const META_ENABLED = '_dovp_enabled';
@@ -2679,9 +2681,16 @@ JS;
     public function sanitize_settings($settings) {
         $verifier = isset($settings['verifier_url']) ? esc_url_raw(trim($settings['verifier_url'])) : '';
         if (!$verifier || 'https' !== wp_parse_url($verifier, PHP_URL_SCHEME)) {
-            $verifier = 'https://digitalownership.squaredant.com/verify-publication';
+            $verifier = $this->default_verifier_url();
         }
         return array('verifier_url' => untrailingslashit($verifier));
+    }
+
+    private function default_verifier_url() {
+        $host = wp_parse_url($this->credit_service_url(), PHP_URL_HOST);
+        return 'stagingdigitalownership.squaredant.com' === $host
+            ? self::STAGING_VERIFIER_URL
+            : self::PRODUCTION_VERIFIER_URL;
     }
 
     private function verifier_base_url() {
@@ -2691,7 +2700,11 @@ JS;
         }
         $settings = get_option(self::OPTION_SETTINGS, array());
         $configured = is_array($settings) ? esc_url_raw($settings['verifier_url'] ?? '') : '';
-        return $configured ?: 'https://digitalownership.squaredant.com/verify-publication';
+        $configured = untrailingslashit($configured);
+        if (self::CREDIT_SERVICE_URL === $this->credit_service_url() && self::STAGING_VERIFIER_URL === $configured) {
+            return self::PRODUCTION_VERIFIER_URL;
+        }
+        return $configured ?: $this->default_verifier_url();
     }
 
     private function active_record($post_id) {

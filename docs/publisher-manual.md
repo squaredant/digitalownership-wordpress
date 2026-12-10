@@ -41,3 +41,20 @@ Review the [Terms](https://digitalownership.squaredant.com/terms) and
 [Privacy Notice](https://digitalownership.squaredant.com/privacy) before
 publishing. The public evidence manifest includes the organisation’s
 publishing email.
+
+## Style the evidence panel
+
+To add space between the article, evidence panel, and footer, add this rule
+in your theme's **Additional CSS** settings:
+
+```css
+.dovp-verification {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #d0d0d0;
+  margin-bottom: 2rem;
+}
+```
+
+This affects all DigitalOwnership evidence panels on the site. The
+registered article and manifest keep their original bytes.

@@ -4,7 +4,7 @@ Tags: provenance, publishing, verification, blockchain, content integrity
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,7 +26,7 @@ This plugin uses the DigitalOwnership service at https://digitalownership.square
 
 For an approved registration, the plugin sends DigitalOwnership the SHA-512 fingerprint of the fixed JSON file, its hash scope, blockchain registry details, and a request identifier. It does not send the post body, local image bytes, attachments, or other original file bytes for registration.
 
-The plugin can publish a public evidence manifest for a completed version. That manifest contains the DigitalOwnership account registration email, the public fixed-content URL, its SHA-512 fingerprint, and public blockchain references. The email address is public by design because independent verifiers use it to derive the account-linked registration key. Use an organisation-owned publishing address instead of a personal email address, and do not use the plugin for content where this disclosure is unsuitable.
+The plugin can publish a public evidence manifest for a completed version. That manifest contains the DigitalOwnership account registration email, the public fixed-content URL, its SHA-512 fingerprint, and public blockchain references. New manifests include the original chain ID, Registry address, and Account Key Directory address with the fixed-content entry so readers can check its registration directly on-chain. The email address is public by design because independent verifiers use it to derive the account-linked registration key. Use an organisation-owned publishing address instead of a personal email address, and do not use the plugin for content where this disclosure is unsuitable.
 
 DigitalOwnership's [Terms of Service](https://digitalownership.squaredant.com/terms) and [Privacy Notice](https://digitalownership.squaredant.com/privacy) apply to the external service. The plugin also adds suggested text under **Settings > Privacy** in WordPress for site administrators to review and include in their own privacy policy.
 
@@ -68,6 +68,9 @@ The plugin keeps its publication index in WordPress post metadata. If restoring 
 An active verified publication must be withdrawn before it can be moved to Trash or permanently deleted. The separate administrator-only **Withdraw public verification** action requires confirmation before removing its public fixed-content and evidence files. Exact bytes are retained in a private WordPress archive that only administrators can download. Archived or withdrawn evidence cannot be selected or republished as a public historical version. Permanent deletion after withdrawal removes that archive too.
 
 == Upgrade Notice ==
+
+= 1.1.2 =
+New publication manifests include the chain and contract addresses needed to verify the fixed-content registration directly on-chain.
 
 = 1.1.1 =
 Production connections automatically use the production verifier when the inherited setting points to staging.
@@ -122,6 +125,24 @@ title and content. Once a version is publicly verified, ordinary saves are
 locked until the original author selects **Start private revision**. A changed
 saved post requires a new fixed version and a new approval workflow.
 
+= Can I style the evidence panel? =
+
+Yes. In your theme's Additional CSS settings, add this rule to give the
+evidence panel more space and a thin divider above it:
+
+```
+.dovp-verification {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #d0d0d0;
+  margin-bottom: 2rem;
+}
+```
+
+The rule applies to all DigitalOwnership evidence panels on your site.
+It changes only the display. Your registered article and manifest keep their
+original bytes.
+
 = Can I turn off verification for a publication? =
 
 Yes, but do so deliberately. A WordPress Administrator selects **Withdraw
@@ -144,6 +165,9 @@ registration.
 9. Readers use the public verification link to independently check the published version.
 
 == Changelog ==
+
+= 1.1.2 =
+* Include the chain ID, Registry address, and Account Key Directory address in new public evidence manifests.
 
 = 1.1.1 =
 * Resolve the saved staging verifier URL to the production verifier when the site uses the production service.

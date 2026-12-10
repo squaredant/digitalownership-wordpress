@@ -639,7 +639,7 @@ final class DOVP_Plugin {
             <?php if ('draft' === $editorial_status || 'declined' === $editorial_status) : ?>
                 <?php if ($is_candidate_author && $can_manage_fixed_versions) : ?>
                     <?php if ('declined' === $editorial_status) : ?><div class="notice notice-warning inline"><p><?php esc_html_e('An administrator declined the previous review. The author can revise the draft and submit it to an Editor again before you create a replacement fixed version.', 'digitalownership-publication-verification'); ?></p></div><?php endif; ?>
-                    <h3><?php esc_html_e('Step 2: Submit for administrator review', 'digitalownership-publication-verification'); ?></h3>
+                    <h3><?php echo esc_html($is_revision_candidate ? __('Step 3: Submit for administrator review', 'digitalownership-publication-verification') : __('Step 2: Submit for administrator review', 'digitalownership-publication-verification')); ?></h3>
                     <p><?php esc_html_e('Submit this exact fixed version for a WordPress administrator to decide whether it may proceed to DigitalOwnership registration and publication.', 'digitalownership-publication-verification'); ?></p>
                     <?php
                     $history_candidates = $is_revision_candidate ? $this->public_history_candidates($post->ID, $candidate_version) : array();
@@ -677,7 +677,7 @@ final class DOVP_Plugin {
                     <p class="description"><?php esc_html_e('This administrator action removes the unsubmitted or declined private workflow. No registration is requested and no credit is spent. You can then edit, trash, or delete the draft normally.', 'digitalownership-publication-verification'); ?></p>
                 <?php endif; ?>
             <?php elseif ('pending' === $editorial_status) : ?>
-                <h3><?php esc_html_e('Step 3: Administrator review', 'digitalownership-publication-verification'); ?></h3>
+                <h3><?php echo esc_html($is_revision_candidate ? __('Step 4: Administrator review', 'digitalownership-publication-verification') : __('Step 3: Administrator review', 'digitalownership-publication-verification')); ?></h3>
                 <?php if (current_user_can('manage_options')) : ?>
                     <p><?php esc_html_e('Review the rendered fixed version and its SHA-512 fingerprint. Approval sends this exact private version to the linked DigitalOwnership account holder for registration review.', 'digitalownership-publication-verification'); ?></p>
                     <?php if (!empty($candidate['contentReviewOutcome'])) : ?>
@@ -711,9 +711,23 @@ final class DOVP_Plugin {
                     <p><?php esc_html_e('This exact version is waiting for a WordPress administrator to approve or decline it.', 'digitalownership-publication-verification'); ?></p>
                 <?php endif; ?>
             <?php else : ?>
-                <h3><?php echo esc_html($content_completed ? __('Step 5: Register evidence file and publish', 'digitalownership-publication-verification') : __('Step 4: Register fixed content', 'digitalownership-publication-verification')); ?></h3>
+                <h3>
+                    <?php
+                    if ($content_completed) {
+                        echo esc_html($is_revision_candidate ? __('Step 6: Register evidence file and publish', 'digitalownership-publication-verification') : __('Step 5: Register evidence file and publish', 'digitalownership-publication-verification'));
+                    } else {
+                        echo esc_html($is_revision_candidate ? __('Step 5: Register fixed content', 'digitalownership-publication-verification') : __('Step 4: Register fixed content', 'digitalownership-publication-verification'));
+                    }
+                    ?>
+                </h3>
+                <?php $manifest_credit_blocked = $content_completed && !$manifest_completed && 'insufficient_credits' === ($candidate['manifestRegistrationStatus'] ?? ''); ?>
                 <?php if (!$account_connection_ready) : ?>
                     <p><?php esc_html_e('Registration status is not being checked while the account connection is inactive.', 'digitalownership-publication-verification'); ?></p>
+                <?php elseif ($manifest_credit_blocked) : ?>
+                    <div class="notice notice-warning inline">
+                        <p><strong><?php esc_html_e('No registrations available for the evidence file.', 'digitalownership-publication-verification'); ?></strong> <?php esc_html_e('The fixed content is already registered. Once the linked account has a credit or monthly allowance available, refresh the status to request approval for the evidence file.', 'digitalownership-publication-verification'); ?></p>
+                        <p><a class="button button-secondary" href="<?php echo esc_url($this->account_url()); ?>" target="_blank" rel="noopener"><?php esc_html_e('Open DigitalOwnership account to check available registrations', 'digitalownership-publication-verification'); ?></a></p>
+                    </div>
                 <?php elseif (!current_user_can('manage_options')) : ?>
                     <?php if ($content_completed && $manifest_completed) : ?>
                         <p><?php esc_html_e('Both registrations are complete. WordPress is publishing this exact reviewed version now.', 'digitalownership-publication-verification'); ?></p>
@@ -909,6 +923,7 @@ final class DOVP_Plugin {
         $editorial_status = $has_candidate ? sanitize_key($candidate['editorialStatus'] ?? 'draft') : '';
         $content_complete = $has_candidate && 'completed' === ($candidate['registrationStatus'] ?? '') && !empty($candidate['registrationResult']);
         $manifest_complete = $has_candidate && !empty($candidate['manifestUrl']);
+        $manifest_credit_blocked = $content_complete && !$manifest_complete && 'insufficient_credits' === ($candidate['manifestRegistrationStatus'] ?? '');
         $steps = array();
 
         if ($active_record && !$has_candidate && $this->revision_author_id($post_id)) {
@@ -978,8 +993,8 @@ final class DOVP_Plugin {
                 ),
                 array(
                     'title' => __('Register evidence file and publish', 'digitalownership-publication-verification'),
-                    'status' => $manifest_complete ? __('Complete', 'digitalownership-publication-verification') : ($content_complete ? __('Action needed', 'digitalownership-publication-verification') : __('Waiting', 'digitalownership-publication-verification')),
-                    'detail' => $manifest_complete ? __('WordPress is completing publication of this exact version.', 'digitalownership-publication-verification') : ($content_complete ? __('Waiting for the account holder to approve the evidence file.', 'digitalownership-publication-verification') : __('Available after fixed-content registration.', 'digitalownership-publication-verification')),
+                    'status' => $manifest_complete ? __('Complete', 'digitalownership-publication-verification') : ($manifest_credit_blocked ? __('Paused', 'digitalownership-publication-verification') : ($content_complete ? __('Action needed', 'digitalownership-publication-verification') : __('Waiting', 'digitalownership-publication-verification'))),
+                    'detail' => $manifest_complete ? __('WordPress is completing publication of this exact version.', 'digitalownership-publication-verification') : ($manifest_credit_blocked ? __('The linked account has no credit or monthly allowance available for the evidence file.', 'digitalownership-publication-verification') : ($content_complete ? __('Waiting for the account holder to approve the evidence file.', 'digitalownership-publication-verification') : __('Available after fixed-content registration.', 'digitalownership-publication-verification'))),
                 ),
             ));
         }
@@ -2236,12 +2251,16 @@ JS;
         if (!$this->linked_account_identity($token)) {
             $this->redirect_with_notice($post_id, 'account-connection-pending');
         }
-        if (!$this->create_manifest_approval($post_id, $stored_version, $record, $token)) {
+        $requested = $this->create_manifest_approval($post_id, $stored_version, $record, $token);
+        if (!$requested && 'insufficient_credits' !== ($record['manifestRegistrationStatus'] ?? '')) {
             $this->redirect_with_notice($post_id, 'approval-failed');
         }
         $records = $this->publication_records($post_id);
         $records[$stored_version] = $record;
         $this->save_publication_records($post_id, $records);
+        if (!$requested) {
+            $this->redirect_with_notice($post_id, 'approval-refreshed');
+        }
         $this->schedule_publication_workflow($post_id, $stored_version, 15);
         $this->redirect_with_notice($post_id, 'manifest-approval-requested');
     }
@@ -2485,6 +2504,23 @@ JS;
         if (!$content_path || !is_readable($content_path) || 'completed' !== ($record['registrationStatus'] ?? '') || !$this->valid_public_registration($registration)) {
             return false;
         }
+        $registration_target = array();
+        if ('v2' === ($record['registrationProtocol'] ?? '')) {
+            $chain_id = (string) ($registration['chainId'] ?? '');
+            $registry_address = (string) ($registration['registryAddress'] ?? '');
+            $directory_address = (string) ($registration['directoryAddress'] ?? '');
+            if (1 !== preg_match('/^(?:[1-9][0-9]*|0x0*[1-9a-f][0-9a-f]*)$/iD', $chain_id)
+                || 1 !== preg_match('/^0x(?!0{40}$)[a-f0-9]{40}$/iD', $registry_address)
+                || 1 !== preg_match('/^0x(?!0{40}$)[a-f0-9]{40}$/iD', $directory_address)) {
+                $record['manifestRegistrationError'] = __('The completed fixed-content registration is missing a valid chain, Registry, or Account Key Directory. Refresh the registration status before starting evidence-file approval.', 'digitalownership-publication-verification');
+                return false;
+            }
+            $registration_target = array(
+                'chainId' => $chain_id,
+                'registryAddress' => $registry_address,
+                'directoryAddress' => $directory_address,
+            );
+        }
         $identity = $this->linked_service_get('/publication-identity', $token);
         $email = strtolower(sanitize_email($identity['registrationEmail'] ?? ''));
         if (!is_email($email)) {
@@ -2498,14 +2534,14 @@ JS;
             'publisher' => $publisher,
             'registrationEmail' => $email,
             'publishedAt' => gmdate('c'),
-            'files' => array(array(
+            'files' => array(array_merge(array(
                 'label' => sanitize_text_field(get_the_title($post)),
                 'url' => $record['contentUrl'],
                 'sha512' => strtolower(hash_file('sha512', $content_path)),
                 'hashScope' => 'digitalownership-exact-file-v1',
                 'registryKey' => strtolower($registration['registryKey']),
                 'transactionHash' => strtolower($registration['transactionHash']),
-            )),
+            ), $registration_target)),
         );
         // `supersedes` is always the immediate predecessor. `previousVersions`
         // is an optional reader-facing selection of older versions, excluding
@@ -2586,7 +2622,21 @@ JS;
         $body = is_wp_error($response) ? null : json_decode(wp_remote_retrieve_body($response), true);
         $registration = is_array($body['registration'] ?? null) ? $body['registration'] : array();
         $artifact = is_array($body['preparedArtifact'] ?? null) ? $body['preparedArtifact'] : array();
-        if (is_wp_error($response) || 202 !== wp_remote_retrieve_response_code($response) || empty($registration['id']) || empty($body['reviewUrl']) || empty($artifact['v2']['request'])) return false;
+        $http_status = is_wp_error($response) ? 0 : wp_remote_retrieve_response_code($response);
+        if (402 === $http_status) {
+            $record['manifestRegistrationStatus'] = 'insufficient_credits';
+            $record['manifestApprovalAttempt'] = $attempt;
+            unset($record['manifestApprovalId'], $record['manifestApprovalUrl'], $record['manifestApprovalStatus'], $record['manifestRegistrationId'], $record['manifestRegistrationError'], $record['v2ManifestPreparedArtifact']);
+            return false;
+        }
+        if (202 !== $http_status || empty($registration['id']) || empty($body['reviewUrl']) || empty($artifact['v2']['request'])) {
+            if ('insufficient_credits' === ($record['manifestRegistrationStatus'] ?? '')) {
+                unset($record['manifestRegistrationStatus']);
+            }
+            $record['manifestRegistrationError'] = sanitize_text_field($body['error'] ?? '')
+                ?: __('Could not request evidence-file approval. Refresh the registration status to try again.', 'digitalownership-publication-verification');
+            return false;
+        }
         $record['manifestApprovalId'] = sanitize_text_field($registration['id']);
         $record['manifestApprovalUrl'] = $this->publication_approval_url($body['reviewUrl'], $post_id, $record, 'manifest');
         $record['manifestApprovalStatus'] = 'pending';
@@ -3202,10 +3252,11 @@ JS;
             'registrationStatus' => 'completed',
             'registrationResult' => array(
                 'documentHash' => strtolower((string) ($file['sha512'] ?? '')),
-                'registryAddress' => self::REGISTRY_ADDRESS,
+                'registryAddress' => sanitize_text_field($file['registryAddress'] ?? self::REGISTRY_ADDRESS),
                 'registryKey' => strtolower((string) ($file['registryKey'] ?? '')),
                 'transactionHash' => strtolower((string) ($file['transactionHash'] ?? '')),
-                'chainId' => self::CHAIN_ID,
+                'chainId' => sanitize_text_field($file['chainId'] ?? self::CHAIN_ID),
+                'directoryAddress' => sanitize_text_field($file['directoryAddress'] ?? ''),
             ),
             'manifestRegistrationStatus' => 'completed',
         );
